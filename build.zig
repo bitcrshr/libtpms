@@ -24,6 +24,7 @@ pub fn build(b: *std.Build) !void {
 
     const config_header = configure(b, target);
     lib.addConfigHeader(config_header);
+    lib.installHeader(config_header.getOutputFile(), "config.h");
 
     lib.root_module.addIncludePath(upstream.path("include/libtpms"));
     lib.root_module.addIncludePath(upstream.path("src"));
@@ -34,10 +35,30 @@ pub fn build(b: *std.Build) !void {
 
     lib.installHeadersDirectory(upstream.path("include/libtpms"), "libtpms", .{});
 
+    const install = b.addInstallArtifact(lib, .{});
+    install.step.dependOn(&lib.step);
+
+    const test_step = b.step("test", "run ported tests");
+    test_step.dependOn(&install.step);
+
+    const tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .root_source_file = b.path("tests.zig"),
+        }),
+    });
+    tests.linkLibrary(lib);
+    tests.installLibraryHeaders(lib);
+
+    const run_tests = b.addRunArtifact(tests);
+    test_step.dependOn(&run_tests.step);
+
     lib.root_module.addCSourceFiles(.{
         .root = upstream.path("src"),
         .language = .c,
-        .flags = try getFlags(b, target, upstream),
+        .flags = try getFlags(b, target, optimize, upstream),
         .files = &.{
             "disabled_interface.c",
             "tpm_debug.c",
@@ -227,8 +248,6 @@ pub fn build(b: *std.Build) !void {
             "tpm2/crypto/openssl/TpmToOsslSupport.c",
         },
     });
-
-    b.installArtifact(lib);
 }
 
 fn configure(b: *std.Build, target: std.Build.ResolvedTarget) *std.Build.Step.ConfigHeader {
@@ -311,7 +330,7 @@ const Config = struct {
     }
 };
 
-fn getFlags(b: *std.Build, target: std.Build.ResolvedTarget, upstream: *std.Build.Dependency) ![][]const u8 {
+fn getFlags(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, upstream: *std.Build.Dependency) ![][]const u8 {
     var flags = std.ArrayList([]const u8).empty;
 
     switch (target.result.os.tag) {
@@ -325,10 +344,18 @@ fn getFlags(b: *std.Build, target: std.Build.ResolvedTarget, upstream: *std.Buil
         "-DTPM_AES",
         "-DTPM_NV_DISK",
         "-DTPM_PCCLIENT",
+        "-DHAVE_CONFIG_H",
         try std.fmt.allocPrint(b.allocator, "-include{f}", .{
             upstream.path("src/tpm_library_conf.h").getPath3(b, null),
         }),
     });
+
+    if (optimize == .Debug) {
+        try flags.appendSlice(b.allocator, &.{
+            "-DTPM_DEBUG",
+            "-DDEBUG",
+        });
+    }
 
     return flags.toOwnedSlice(b.allocator);
 }
