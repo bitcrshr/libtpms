@@ -49,5 +49,6 @@
         "build.zig.zon",
         "config.h.in",
         "tests.zig",
+        "LICENSE",
     },
 }
