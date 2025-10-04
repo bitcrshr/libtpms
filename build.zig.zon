@@ -41,13 +41,17 @@
             .hash = "N-V-__8AAPpuewB80GDE87cBvpP5TiYMQY3HTdaVoe59UyIQ",
         },
         .openssl = .{
-            .path = "../openssl",
+            .url = "git+https://github.com/bitcrshr/openssl?ref=main#181f2d8db176f1a3eeda7ed99255c7023e0a5cfd",
+            .hash = "openssl-3.3.2-TC9C3caKZQDa9VElwQVYlttsE3WhoJYPeXW9jOAoOPMs",
         },
     },
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "config_header.zig",
+        "tests.zig",
         "config.h.in",
         "LICENSE",
+        "LICENSE.libtpms",
     },
 }
